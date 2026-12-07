@@ -1,0 +1,129 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: spark-autoscale
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: spark-autoscaler-sa
+  namespace: spark-autoscale
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: spark-autoscaler-role
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "services", "configmaps", "persistentvolumeclaims", "events"]
+    verbs: ["create", "get", "list", "watch", "patch", "update", "delete", "deletecollection"]
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+  - apiGroups: ["autoscale.spark.io"]
+    resources: ["sparkstreamingautoscalers", "sparkstreamingautoscalers/status"]
+    verbs: ["get", "list", "watch", "patch", "update"]
+  - apiGroups: ["apiextensions.k8s.io"]
+    resources: ["customresourcedefinitions"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: spark-autoscaler-binding
+subjects:
+  - kind: ServiceAccount
+    name: spark-autoscaler-sa
+    namespace: spark-autoscale
+roleRef:
+  kind: ClusterRole
+  name: spark-autoscaler-role
+  apiGroup: rbac.authorization.k8s.io
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: sparkstreamingautoscalers.autoscale.spark.io
+spec:
+  group: autoscale.spark.io
+  names:
+    kind: SparkStreamingAutoscaler
+    listKind: SparkStreamingAutoscalerList
+    plural: sparkstreamingautoscalers
+    singular: sparkstreamingautoscaler
+    shortNames:
+      - ssa
+  scope: Namespaced
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - name: Phase
+          type: string
+          jsonPath: .status.phase
+        - name: Executors
+          type: integer
+          jsonPath: .status.currentExecutors
+        - name: MaxCap
+          type: integer
+          jsonPath: .status.effectiveMaxExecutors
+        - name: Lag
+          type: integer
+          jsonPath: .status.kafkaLag
+        - name: BatchRatio
+          type: string
+          jsonPath: .status.batchRatio
+        - name: CPU
+          type: string
+          jsonPath: .status.executorCpuRatio
+        - name: CommitMs
+          type: integer
+          jsonPath: .status.stateCommitMs
+        - name: LastAction
+          type: string
+          jsonPath: .status.lastScaleAction
+      schema:
+        openAPIV3Schema:
+          type: object
+          properties:
+            spec:
+              type: object
+              required: ["targetAppSelector"]
+              properties:
+                targetAppSelector:
+                  type: string
+                minExecutors:
+                  type: integer
+                  default: 1
+                maxExecutors:
+                  type: integer
+                  default: 4
+                cooldownSeconds:
+                  type: integer
+                  default: 25
+                agentPort:
+                  type: integer
+                  default: 8090
+                thresholds:
+                  type: object
+                  properties:
+                    batchRatioScaleUp:
+                      type: number
+                    lagScaleUp:
+                      type: integer
+                    cpuRatioScaleUp:
+                      type: number
+                    batchRatioScaleDown:
+                      type: number
+                    cpuRatioScaleDown:
+                      type: number
+                    consecutiveBreachesToScaleUp:
+                      type: integer
+                    consecutiveBreachesToScaleDown:
+                      type: integer
+            status:
+              type: object
+              x-kubernetes-preserve-unknown-fields: true

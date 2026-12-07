@@ -1,0 +1,21 @@
+FROM apache/spark:4.1.1-python3
+
+USER root
+
+RUN curl -fL https://repo1.maven.org/maven2/org/apache/spark/spark-sql-kafka-0-10_2.13/4.1.1/spark-sql-kafka-0-10_2.13-4.1.1.jar \
+      -o /opt/spark/jars/spark-sql-kafka-0-10_2.13-4.1.1.jar && \
+    curl -fL https://repo1.maven.org/maven2/org/apache/kafka/kafka-clients/3.9.0/kafka-clients-3.9.0.jar \
+      -o /opt/spark/jars/kafka-clients-3.9.0.jar && \
+    curl -fL https://repo1.maven.org/maven2/org/apache/spark/spark-token-provider-kafka-0-10_2.13/4.1.1/spark-token-provider-kafka-0-10_2.13-4.1.1.jar \
+      -o /opt/spark/jars/spark-token-provider-kafka-0-10_2.13-4.1.1.jar && \
+    curl -fL https://repo1.maven.org/maven2/org/apache/commons/commons-pool2/2.12.0/commons-pool2-2.12.0.jar \
+      -o /opt/spark/jars/commons-pool2-2.12.0.jar
+
+# transformWithState in PySpark needs pandas/pyarrow/protobuf on driver AND executors.
+# App code is NOT baked in: it is hostPath-mounted at /opt/spark/app (see k8s/ + kind-config),
+# so code changes need only a pod restart (`make reload`), not an image rebuild.
+RUN pip install --no-cache-dir "pandas>=2.2.0" "pyarrow>=15" "protobuf>=5"
+
+WORKDIR /opt/spark/app
+ENV PYTHONPATH="/opt/spark/app"
+USER 185

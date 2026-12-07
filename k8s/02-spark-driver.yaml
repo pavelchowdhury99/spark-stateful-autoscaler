@@ -1,0 +1,112 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: spark-stateful-driver
+  namespace: spark-autoscale
+spec:
+  clusterIP: None
+  selector:
+    spark-role: driver
+    spark-app-selector: spark-stateful-demo
+  ports:
+    - name: driver-rpc
+      port: 7078
+    - name: blockmanager
+      port: 7079
+    - name: ui
+      port: 4040
+    - name: agent
+      port: 8090
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spark-stateful-driver
+  namespace: spark-autoscale
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      spark-role: driver
+      spark-app-selector: spark-stateful-demo
+  template:
+    metadata:
+      labels:
+        spark-role: driver
+        spark-app-selector: spark-stateful-demo
+    spec:
+      serviceAccountName: spark-autoscaler-sa
+      containers:
+        - name: spark-driver
+          image: spark-stateful-demo:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:TieredStopAtLevel=0"
+            - name: SPARK_EXECUTOR_CORES
+              value: "1"
+            - name: SPARK_TRIGGER_INTERVAL_MS
+              value: "5000"
+          ports:
+            - containerPort: 4040
+            - containerPort: 8090
+          resources:
+            requests: {cpu: 100m, memory: 512Mi}
+          volumeMounts:
+            - {name: app, mountPath: /opt/spark/app, readOnly: true}
+          command:
+            - /opt/spark/bin/spark-submit
+            - --master
+            - k8s://https://kubernetes.default.svc
+            - --deploy-mode
+            - client
+            - --name
+            - Spark41StatefulKafkaAutoscaled
+            - --conf
+            - spark.app.id=spark-stateful-demo
+            - --conf
+            - spark.kubernetes.namespace=spark-autoscale
+            - --conf
+            - spark.kubernetes.container.image=spark-stateful-demo:latest
+            - --conf
+            - spark.kubernetes.container.image.pullPolicy=IfNotPresent
+            - --conf
+            - spark.kubernetes.authenticate.driver.serviceAccountName=spark-autoscaler-sa
+            - --conf
+            - spark.driver.host=spark-stateful-driver.spark-autoscale.svc.cluster.local
+            - --conf
+            - spark.driver.port=7078
+            - --conf
+            - spark.blockManager.port=7079
+            - --conf
+            - spark.executorEnv.JAVA_TOOL_OPTIONS=-XX:TieredStopAtLevel=0
+            - --conf
+            - spark.executor.instances=1
+            - --conf
+            - spark.executor.cores=1
+            - --conf
+            - spark.executor.memory=512m
+            - --conf
+            - spark.driver.memory=512m
+            - --conf
+            - spark.kubernetes.executor.request.cores=0.2
+            - --conf
+            - spark.kubernetes.executor.volumes.hostPath.app.mount.path=/opt/spark/app
+            - --conf
+            - spark.kubernetes.executor.volumes.hostPath.app.mount.readOnly=true
+            - --conf
+            - spark.kubernetes.executor.volumes.hostPath.app.options.path=/repo
+            - --conf
+            - spark.sql.adaptive.enabled=false
+            - --conf
+            - spark.ui.enabled=false
+            - --conf
+            - spark.dynamicAllocation.enabled=false
+            - --conf
+            - spark.decommission.enabled=true
+            - --conf
+            - spark.storage.decommission.shuffleBlocks.enabled=true
+            - /opt/spark/app/streaming_app/stateful_kafka_job.py
+      volumes:
+        - name: app
+          hostPath: {path: /repo, type: Directory}

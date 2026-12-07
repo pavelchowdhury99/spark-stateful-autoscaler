@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spark-kopf-autoscaler
+  namespace: spark-autoscale
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: spark-kopf-autoscaler
+  template:
+    metadata:
+      labels:
+        app: spark-kopf-autoscaler
+    spec:
+      serviceAccountName: spark-autoscaler-sa
+      containers:
+        - name: operator
+          image: spark-kopf-autoscaler:latest
+          imagePullPolicy: IfNotPresent
+          command: ["kopf", "run", "--all-namespaces", "--standalone", "/repo/operator/kopf_autoscaler.py"]
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+          volumeMounts:
+            - {name: app, mountPath: /repo, readOnly: true}
+          ports:
+            - containerPort: 9090
+              name: metrics
+      volumes:
+        - name: app
+          hostPath: {path: /repo, type: Directory}
+---
+apiVersion: autoscale.spark.io/v1alpha1
+kind: SparkStreamingAutoscaler
+metadata:
+  name: stateful-kafka-autoscaler
+  namespace: spark-autoscale
+spec:
+  targetAppSelector: spark-stateful-demo
+  minExecutors: 1
+  maxExecutors: 4
+  cooldownSeconds: 20
+  agentPort: 8090
+  thresholds:
+    batchRatioScaleUp: 0.75
+    lagScaleUp: 500
+    cpuRatioScaleUp: 0.75
+    batchRatioScaleDown: 0.5
+    cpuRatioScaleDown: 0.30
+    consecutiveBreachesToScaleUp: 2
+    consecutiveBreachesToScaleDown: 4
