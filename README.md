@@ -14,6 +14,16 @@ A state-aware Kubernetes autoscaler for **Apache Spark 4.1+ Structured Streaming
 
 Generic autoscalers (HPA, KEDA, Spark Dynamic Allocation) look at CPU or backlog alone. A stateful streaming job has extra constraints: state is sharded by `spark.sql.shuffle.partitions`, executors hold RocksDB state and shuffle blocks, and the real bottleneck is often state-commit I/O. This project scales executors **through the Spark driver itself**, using signals that understand those constraints.
 
+### Key feature: scale up and down with no application restart
+
+Scaling never restarts the Spark app. The driver, the running streaming query and its checkpoint stay up the whole time; only executors are added or removed, one at a time.
+
+* **Scale up:** the operator asks the live driver for one more executor (`requestExecutors`). The query keeps processing while the new pod starts and joins.
+* **Scale down:** the driver releases one executor (`killExecutors`) with `spark.decommission.enabled=true`, so the executor is drained instead of being deleted out from under the job.
+* **No restart, no rebuild from the checkpoint.** There is no redeploy, no `spark-submit`, and no stop/start of the query, so a scale event causes no downtime and no reprocessing from the checkpoint. This is what makes autoscaling practical for stateful jobs, where a restart would mean reloading RocksDB state.
+
+You can see this in the [demo](#demo) and in [observed behaviour](#46-observed-behaviour-local-kind-20000-message-burst): the executor count moves `1 → 4 → 1` while the driver pod and the query keep running.
+
 ---
 
 ## Demo
@@ -59,7 +69,7 @@ Re-record it from the project root with `vhs docs/assets/demo.tape` (needs `vhs`
 | Limitation | What HPA / KEDA / Dynamic Allocation do | What this project does |
 | :--- | :--- | :--- |
 | **Shuffle-partition ceiling** | Stateful operators shard state across `spark.sql.shuffle.partitions`. Adding executors beyond that number leaves them idle. | Reads `shufflePartitions` and `coresPerExecutor` from the live driver and caps `effectiveMax = min(maxExecutors, shufflePartitions / coresPerExecutor)`. |
-| **Blind pod termination** | An external controller deletes pods, losing shuffle blocks and forcing RocksDB state to be rebuilt from the checkpoint. | Scales through the driver's own `requestExecutors` / `killExecutors` with `spark.decommission.enabled=true`, so executors are drained rather than deleted. |
+| **Blind pod termination / app restarts** | An external controller deletes pods, losing shuffle blocks and forcing RocksDB state to be rebuilt from the checkpoint. | Scales through the driver's own `requestExecutors` / `killExecutors` with `spark.decommission.enabled=true`, so executors are drained rather than deleted. |
 | **CPU-only blind spot** | State-heavy jobs stall on RocksDB commit latency while pod CPU looks low. | Combines four signals: micro-batch duration ratio, Kafka offset lag, RocksDB `stateCommitTimeMs`, and executor pod CPU (`metrics.k8s.io`). |
 
 ---
