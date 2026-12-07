@@ -1,0 +1,4 @@
+# Pin first-party packages so import sorting is identical whether ruff runs from
+# the repo root (pre-commit) or from this directory (CI).
+[lint.isort]
+known-first-party = ["spark_agent", "streaming_app", "operator"]

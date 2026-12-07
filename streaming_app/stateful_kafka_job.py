@@ -8,6 +8,7 @@ from pyspark.sql.streaming.stateful_processor import (
     StatefulProcessor,
     StatefulProcessorHandle,
 )
+
 from spark_agent import StatefulAutoscalerListener
 
 KAFKA_BOOTSTRAP = os.getenv(
