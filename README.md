@@ -10,6 +10,7 @@
 ![Python 3.12](https://img.shields.io/badge/Python-3.12%20(operator)-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Ruff](https://img.shields.io/badge/Code%20Style-Ruff-D7FF64?style=for-the-badge&logo=ruff&logoColor=black)
 
+
 A state-aware Kubernetes autoscaler for **Apache Spark 4.1+ Structured Streaming** jobs that use `transformWithState` and **RocksDB** state stores.
 
 Generic autoscalers (HPA, KEDA, Spark Dynamic Allocation) look at CPU or backlog alone. A stateful streaming job has extra constraints: state is sharded by `spark.sql.shuffle.partitions`, executors hold RocksDB state and shuffle blocks, and the real bottleneck is often state-commit I/O. This project scales executors **through the Spark driver itself**, using signals that understand those constraints.
