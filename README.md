@@ -427,3 +427,5 @@ make -n up build-load deploy reload spike >/dev/null
 * **Operator state is in memory.** Streaks and cooldown reset if the operator restarts; run a single replica.
 * **Agent is unauthenticated** on port 8090; restrict it with a `NetworkPolicy` so only the operator can reach it.
 * **Tune thresholds to your job**, in particular `batchRatioScaleDown` (idle ratio) and `lagScaleUp` (your normal Kafka lag).
+
+<!-- sync check: 2026-12-26 -->
