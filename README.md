@@ -112,11 +112,9 @@ flowchart LR
   KAFKA -- "micro-batches" --> JOB
   JOB <-- "tasks / state" --> E
   SC -- "create / decommission pods" --> E
-  REC -- "1 · GET /metrics" --> HTTP
+  REC -- "1 · GET /metrics<br/>3 · POST /scale" --> HTTP
   REC -- "2 · executor pod CPU" --> MS
-  REC -- "3 · POST /scale" --> HTTP
-  CRD -- "policy (spec)" --> REC
-  REC -- "live status" --> CRD
+  REC <-- "reads policy (spec)<br/>writes live status" --> CRD
 ```
 
 ### One reconcile cycle
