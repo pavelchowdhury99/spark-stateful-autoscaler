@@ -426,4 +426,4 @@ make -n up build-load deploy reload spike >/dev/null
 * **Agent is unauthenticated** on port 8090; restrict it with a `NetworkPolicy` so only the operator can reach it.
 * **Tune thresholds to your job**, in particular `batchRatioScaleDown` (idle ratio) and `lagScaleUp` (your normal Kafka lag).
 
-<!-- sync check: 2026-12-26 #2 -->
+<!-- sync check: 2026-12-29 #1 -->
